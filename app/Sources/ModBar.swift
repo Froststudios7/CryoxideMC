@@ -3,6 +3,7 @@
 //   CPS Counter, Sprint/Sneak indicator, Server badge) with a built-in Settings gear button.
 // - Tapping the Settings button opens ModSettingsView (both in-game and from the launcher)
 //   to toggle mods live, switch Sneak between Hold and Toggle, or open the Controls Layout Editor.
+import os
 import SwiftUI
 import UIKit
 
@@ -10,7 +11,9 @@ import UIKit
 final class ModBarView: UIView {
     private let stack = UIStackView()
     private let textLabel = UILabel()
+    private let zoomButton = UIButton(type: .system)
     private let settingsButton = UIButton(type: .system)
+    private var zoomActive = false
 
     var onOpenSettings: (() -> Void)?
 
@@ -47,6 +50,17 @@ final class ModBarView: UIView {
         stack.addArrangedSubview(divider)
 
         let cfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)
+        zoomButton.setImage(UIImage(systemName: "magnifyingglass", withConfiguration: cfg), for: .normal)
+        zoomButton.tintColor = UIColor(red: 0.45, green: 0.80, blue: 1.0, alpha: 1.0)
+        zoomButton.accessibilityLabel = "Toggle Zoom"
+        zoomButton.addTarget(self, action: #selector(zoomTapped), for: .touchUpInside)
+        zoomButton.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            zoomButton.widthAnchor.constraint(equalToConstant: 26),
+            zoomButton.heightAnchor.constraint(equalToConstant: 26),
+        ])
+        stack.addArrangedSubview(zoomButton)
+
         settingsButton.setImage(UIImage(systemName: "gearshape.fill", withConfiguration: cfg), for: .normal)
         settingsButton.tintColor = UIColor(red: 1.0, green: 0.62, blue: 0.20, alpha: 1.0)
         settingsButton.accessibilityLabel = "Mod Settings"
@@ -71,8 +85,18 @@ final class ModBarView: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    @objc private func zoomTapped() {
+        zoomActive.toggle()
+        CryoxideHaptics.tap()
+        // HID usage 0x06 = 'C' (Horizon / OptiFine zoom key).
+        cryoxide_key(0x06, zoomActive, nil)
+        zoomButton.tintColor = zoomActive
+            ? UIColor(red: 1.0, green: 0.62, blue: 0.20, alpha: 1.0)
+            : UIColor(red: 0.45, green: 0.80, blue: 1.0, alpha: 1.0)
+    }
+
     @objc private func settingsTapped() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        CryoxideHaptics.tap()
         onOpenSettings?()
     }
 
@@ -125,6 +149,20 @@ final class ModBarView: UIView {
         if config.showServerBadge, let server = serverLabel, !server.isEmpty {
             appendPiece(server, color: UIColor(white: 0.86, alpha: 1))
         }
+        if CryoxidePrefs.miniF3Enabled {
+            let thermal: (String, UIColor) = {
+                switch ProcessInfo.processInfo.thermalState {
+                case .nominal: return ("COOL", UIColor(red: 0.42, green: 0.94, blue: 0.52, alpha: 1))
+                case .fair: return ("WARM", UIColor(red: 1.0, green: 0.78, blue: 0.28, alpha: 1))
+                case .serious, .critical: return ("HOT", UIColor(red: 1.0, green: 0.36, blue: 0.36, alpha: 1))
+                @unknown default: return ("OK", .white)
+                }
+            }()
+            let freeMB = os_proc_available_memory() / (1024 * 1024)
+            appendPiece("\(thermal.0) · \(freeMB)MB", color: thermal.1)
+        }
+        zoomButton.isHidden = !CryoxidePrefs.zoomButtonEnabled
+        GyroAimManager.shared.update(playing: true)
         if attr.length == 0 {
             appendPiece("MODS", color: UIColor(red: 1.0, green: 0.66, blue: 0.24, alpha: 1))
         }

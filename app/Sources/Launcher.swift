@@ -626,8 +626,20 @@ struct SettingsSheet: View {
                     NavigationLink { ShaderManagerView() } label: {
                         settingsLabel("Shader Packs (Modrinth 1M+)", "wand.and.stars", .cyan)
                     }
+                    NavigationLink { ResourcePackManagerView() } label: {
+                        settingsLabel("Resource Packs (Modrinth)", "paintbrush.fill", .orange)
+                    }
                     NavigationLink { DistantHorizonsView() } label: {
                         settingsLabel("Distant Horizons (LOD)", "mountain.2.fill", .teal)
+                    }
+                    NavigationLink { WorldManagerView() } label: {
+                        settingsLabel("Worlds (Import / Export)", "globe.americas.fill", .green)
+                    }
+                    NavigationLink { SkinManagerView() } label: {
+                        settingsLabel("Skins (Upload to Mojang)", "person.crop.square.fill", .indigo)
+                    }
+                    NavigationLink { ConsoleAndTactileView() } label: {
+                        settingsLabel("Tactile, Gyro & Console Mode", "gamecontroller.fill", .mint)
                     }
                     Button {
                         controlsEditorOpen = true

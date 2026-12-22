@@ -17,6 +17,8 @@ enum Controller {
     }
 
     private static var eastWasDown = false
+    private static var attackWasDown = false
+    private static var useWasDown = false
 
     static var connected: Bool { GCController.current?.extendedGamepad != nil }
 
@@ -44,6 +46,19 @@ enum Controller {
         s.look = deadZone(pad.rightThumbstick.xAxis.value, pad.rightThumbstick.yAxis.value)
         s.use = pad.leftTrigger.value
         s.attack = pad.rightTrigger.value
+        let attackNow = s.attack > 0.35
+        let useNow = s.use > 0.35
+        if playing {
+            if attackNow && !attackWasDown {
+                ControllerHaptics.shared.pulse(intensity: 0.55, sharpness: 0.65, duration: 0.05)
+            }
+            if useNow && !useWasDown {
+                ControllerHaptics.shared.pulse(intensity: 0.35, sharpness: 0.4, duration: 0.04)
+            }
+        }
+        attackWasDown = attackNow
+        useWasDown = useNow
+        GyroAimManager.shared.update(playing: playing)
         if s.buttons != 0 || s.move != .zero || s.look != .zero || s.use > 0.1 || s.attack > 0.1 {
             KeyboardMouse.noteUsed()
         }
