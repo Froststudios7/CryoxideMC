@@ -57,6 +57,47 @@ pub unsafe extern "C" fn cryoxide_horizon_main(args: *const c_char) -> i32 {
         }
         prev_hook(info);
     }));
+    // Install CryoxideMC's mobile dark-glass theme (Ice Blue + Rust Orange) before any menu renders.
+    horizon_client_render::menu_style::install(horizon_client_render::menu_style::MenuStyle {
+        settings: horizon_client_render::menu_style::SettingsColours {
+            page: 0x0b0e14,
+            ink: 0xf4f7fb,
+            ink_soft: 0xc2ccd9,
+            muted: 0x8693a6,
+            outline: 0x161c26,
+            accent: 0x74bce8,
+            face: 0xde6834,
+            face_hover: 0xef7b45,
+            success: 0x4ade80,
+            warn: 0xfbbf24,
+            danger: 0xf87171,
+        },
+        overlay: horizon_client_render::menu_style::OverlayColours {
+            page: 0x0b0e14,
+            backdrop_muted: 0x8693a6,
+            ink: 0xf4f7fb,
+            ink_soft: 0xc2ccd9,
+            rule: 0x222a38,
+            accent: 0xde6834,
+            on_accent: 0xffffff,
+            lit: 0x74bce8,
+            lit_edge: 0x9bd3f5,
+        },
+        sizes: horizon_client_render::menu_style::Sizes {
+            caption: 13.0,
+            label: 14.0,
+            ui: 15.0,
+            body: 16.0,
+            title: 28.0,
+            display: 44.0,
+            micro: 12.0,
+            radius: 8.0,
+            radius_plate: 10.0,
+            control_large: 44.0,
+        },
+        fonts: None,
+        surfaces: horizon_client_render::menu_style::Surfaces::Flat,
+    });
     // Horizon's startup reads them from here on iPhone (horizon/apply.sh, change 7),
     // where a process can't be given new command-line arguments.
     // SAFETY: called once at startup, before Horizon starts any thread.

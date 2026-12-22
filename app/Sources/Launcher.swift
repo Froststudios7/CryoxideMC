@@ -623,6 +623,12 @@ struct SettingsSheet: View {
                     .padding(.vertical, 6)
                 }
                 Section("Gameplay") {
+                    NavigationLink { ShaderManagerView() } label: {
+                        settingsLabel("Shader Packs (Modrinth 1M+)", "wand.and.stars", .cyan)
+                    }
+                    NavigationLink { DistantHorizonsView() } label: {
+                        settingsLabel("Distant Horizons (LOD)", "mountain.2.fill", .teal)
+                    }
                     Button {
                         controlsEditorOpen = true
                     } label: {

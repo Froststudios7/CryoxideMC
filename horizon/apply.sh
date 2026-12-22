@@ -189,6 +189,16 @@ ss="$H/crates/horizon-client-render/src/gfx/surface_setup.rs"
 grep -q 'cryoxide_outer_size' "$ss" || perl -0pi -e 's|(                caps,\n)                window\.inner_size\(\),\n|$1                // cryoxide_outer_size: full edge-to-edge screen on iOS.\n                if cfg!(target_os = "ios") { window.outer_size() } else { window.inner_size() },\n|' "$ss"
 grep -q 'cryoxide_outer_size' "$ss" || { echo "apply.sh: surface_setup.rs outer_size patch failed" >&2; exit 1; }
 
+# 22. Cryoxide Mobile-First UI & De-Horizon Rebrand: mobile Video Settings tabs,
+#     touch-friendly row/button sizes, CryoxideMC header mark, and PC-only clutter removed.
+python3 "$here/files/cryoxide_mobile_ui.py" "$H"
+
+# 23. Distant Horizons (Native Rust LOD) tuned for iPhone & older iPads (RAM/thread caps).
+python3 "$here/files/cryoxide_lod.py" "$H"
+
+# 24. iOS Metal shader pack hardening (caps desktop shadowMapResolution at 2048px on iOS).
+python3 "$here/files/cryoxide_shaders.py" "$H"
+
 # 8. CryoxideMC's own crate, the static library the app links, in the workspace.
 rm -rf "$H/crates/cryoxide-horizon"
 cp -R "$here/cryoxide-horizon" "$H/crates/cryoxide-horizon"

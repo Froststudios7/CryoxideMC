@@ -1,0 +1,44 @@
+name: Modrinth 1M+ Shader Compatibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Max number of 1M+ packs to test (default: all)"
+        required: false
+        default: "50"
+
+jobs:
+  shader-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Checkout Horizon source
+        uses: actions/checkout@v6
+        with:
+          ref: horizon-src
+          path: _hz
+
+      - name: Apply CryoxideMC patches
+        run: sh horizon/apply.sh _hz
+
+      - name: Cache Modrinth shader zips
+        uses: actions/cache@v4
+        with:
+          path: target/modrinth-1m-cache
+          key: modrinth-1m-shaders-v1
+
+      - name: Run 38-pack GLSL -> Metal MSL compatibility harness
+        run: |
+          cargo run --release --manifest-path tools/shader-compat-harness/Cargo.toml -- \
+            --cache-dir target/modrinth-1m-cache \
+            --limit "${{ inputs.limit }}"
+
+      - name: Upload compatibility report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shader-compat-report
+          path: target/modrinth-1m-cache/shader-compat-report.json
