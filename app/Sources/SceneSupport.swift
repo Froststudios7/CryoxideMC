@@ -8,4 +8,22 @@ import UIKit
 
 final class CryoxideSceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+
+    func windowScene(
+        _ windowScene: UIWindowScene,
+        performActionFor shortcutItem: UIApplicationShortcutItem,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        switch shortcutItem.type {
+        case QuickActions.safeModeType:
+            SafeModeManager.applySafeMode()
+            LauncherOverlay.start()
+            completionHandler(true)
+        case QuickActions.launchType:
+            LauncherOverlay.start()
+            completionHandler(true)
+        default:
+            completionHandler(false)
+        }
+    }
 }

@@ -166,8 +166,80 @@ struct PlayTab: View {
     @State private var signInProblem: String?
     @State private var controlsEditorOpen = false
     @State private var modSettingsOpen = false
+    @State private var dismissUpdateBanner = false
+    @State private var showSafeModeBanner = SafeModeManager.hasCrashLog
 
     var body: some View {
+        VStack(spacing: 0) {
+            if let update = updates.available, !dismissUpdateBanner {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.down.app.fill")
+                        .font(.title2)
+                        .foregroundStyle(.white)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("CryoxideMC Update Available (\(update.tag))")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                        Text("Tap to download the newest iOS build with the latest fixes & features.")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.88))
+                    }
+                    Spacer()
+                    Link(destination: update.url) {
+                        Text("Update")
+                            .font(.subheadline.bold())
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(Color.white, in: Capsule())
+                            .foregroundStyle(Brand.orange)
+                    }
+                    Button {
+                        withAnimation { dismissUpdateBanner = true }
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(
+                    LinearGradient(
+                        colors: [Brand.orange, Color(red: 0.22, green: 0.56, blue: 0.86)],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+            }
+
+            if showSafeModeBanner {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.yellow)
+                    Text("Previous session crashed. Launch in Safe Mode (Shaders Off)?")
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Button("Safe Mode") {
+                        SafeModeManager.applySafeMode()
+                        showSafeModeBanner = false
+                        CryoxideHaptics.tap()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.yellow)
+                    .foregroundStyle(.black)
+                    .controlSize(.mini)
+                    Button {
+                        SafeModeManager.clearCrashLog()
+                        showSafeModeBanner = false
+                    } label: {
+                        Image(systemName: "xmark").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color.black.opacity(0.75))
+            }
+
         GeometryReader { geo in
             if geo.size.width >= 560 {
                 HStack(spacing: 18) {
@@ -196,7 +268,10 @@ struct PlayTab: View {
             }
         }
         .onAppear {
+            UpdateChecker.shared.checkIfNeeded()
+            QuickActions.register()
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.85)) { appeared = true }
+        }
         }
         .alert("Sign-in problem", isPresented: Binding(get: { signInProblem != nil }, set: { if !$0 { signInProblem = nil } })) {
             Button("OK", role: .cancel) {}
@@ -629,17 +704,32 @@ struct SettingsSheet: View {
                     NavigationLink { ResourcePackManagerView() } label: {
                         settingsLabel("Resource Packs (Modrinth)", "paintbrush.fill", .orange)
                     }
+                    NavigationLink { DataPackManagerView() } label: {
+                        settingsLabel("Data Packs (Modrinth)", "cube.box.fill", .purple)
+                    }
                     NavigationLink { DistantHorizonsView() } label: {
                         settingsLabel("Distant Horizons (LOD)", "mountain.2.fill", .teal)
+                    }
+                    NavigationLink { ServerListView() } label: {
+                        settingsLabel("Quick-Join Servers", "network", .blue)
                     }
                     NavigationLink { WorldManagerView() } label: {
                         settingsLabel("Worlds (Import / Export)", "globe.americas.fill", .green)
                     }
+                    NavigationLink { ScreenshotGalleryView() } label: {
+                        settingsLabel("Screenshots Gallery", "camera.fill", .pink)
+                    }
                     NavigationLink { SkinManagerView() } label: {
                         settingsLabel("Skins (Upload to Mojang)", "person.crop.square.fill", .indigo)
                     }
+                    NavigationLink { LayoutProfilesView() } label: {
+                        settingsLabel("Touch Layout Profiles & Codes", "rectangle.3.group.fill", .yellow)
+                    }
                     NavigationLink { ConsoleAndTactileView() } label: {
                         settingsLabel("Tactile, Gyro & Console Mode", "gamecontroller.fill", .mint)
+                    }
+                    NavigationLink { CrashDoctorView() } label: {
+                        settingsLabel("Crash Doctor & World Backups", "shield.lefthalf.filled", .red)
                     }
                     Button {
                         controlsEditorOpen = true

@@ -11,6 +11,7 @@ import UIKit
 final class ModBarView: UIView {
     private let stack = UIStackView()
     private let textLabel = UILabel()
+    private let screenshotButton = UIButton(type: .system)
     private let zoomButton = UIButton(type: .system)
     private let settingsButton = UIButton(type: .system)
     private var zoomActive = false
@@ -50,6 +51,17 @@ final class ModBarView: UIView {
         stack.addArrangedSubview(divider)
 
         let cfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)
+        screenshotButton.setImage(UIImage(systemName: "camera.fill", withConfiguration: cfg), for: .normal)
+        screenshotButton.tintColor = UIColor(white: 0.92, alpha: 1.0)
+        screenshotButton.accessibilityLabel = "Take Screenshot"
+        screenshotButton.addTarget(self, action: #selector(screenshotTapped), for: .touchUpInside)
+        screenshotButton.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            screenshotButton.widthAnchor.constraint(equalToConstant: 26),
+            screenshotButton.heightAnchor.constraint(equalToConstant: 26),
+        ])
+        stack.addArrangedSubview(screenshotButton)
+
         zoomButton.setImage(UIImage(systemName: "magnifyingglass", withConfiguration: cfg), for: .normal)
         zoomButton.tintColor = UIColor(red: 0.45, green: 0.80, blue: 1.0, alpha: 1.0)
         zoomButton.accessibilityLabel = "Toggle Zoom"
@@ -84,6 +96,20 @@ final class ModBarView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func screenshotTapped() {
+        CryoxideHaptics.hit()
+        // HID usage 0x3B = F2 (Minecraft Java screenshot key).
+        cryoxide_key(0x3B, true, nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+            cryoxide_key(0x3B, false, nil)
+        }
+        // Subtle camera shutter flash on the button icon.
+        screenshotButton.tintColor = UIColor(red: 1.0, green: 0.62, blue: 0.20, alpha: 1.0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
+            self?.screenshotButton.tintColor = UIColor(white: 0.92, alpha: 1.0)
+        }
+    }
 
     @objc private func zoomTapped() {
         zoomActive.toggle()
