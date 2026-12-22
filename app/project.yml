@@ -65,6 +65,11 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         GCSupportsControllerUserInteraction: true
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: "CryoxideMC scans your local Wi-Fi to discover nearby Minecraft Java LAN worlds hosted by friends."
+        CFBundleURLTypes:
+          - CFBundleURLName: com.cryoxidemc.invite
+            CFBundleURLSchemes:
+              - cryoxide
     settings:
       base:
         PRODUCT_NAME: CryoxideMC

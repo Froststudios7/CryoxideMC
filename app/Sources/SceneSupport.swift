@@ -9,6 +9,28 @@ import UIKit
 final class CryoxideSceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        ThermalGuardian.shared.start()
+        if let url = connectionOptions.urlContexts.first?.url {
+            handleInviteURL(url)
+        }
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        if let url = URLContexts.first?.url {
+            handleInviteURL(url)
+        }
+    }
+
+    private func handleInviteURL(_ url: URL) {
+        guard url.scheme?.lowercased() == "cryoxide", url.host?.lowercased() == "join" else { return }
+        let address = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !address.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            LauncherOverlay.start(joinServer: address)
+        }
+    }
+
     func windowScene(
         _ windowScene: UIWindowScene,
         performActionFor shortcutItem: UIApplicationShortcutItem,

@@ -121,6 +121,8 @@ final class ControllerHaptics {
 
 struct ConsoleAndTactileView: View {
     @State private var haptics = CryoxidePrefs.hapticsEnabled
+    @State private var radialWheel = CryoxidePrefs.radialWheelEnabled
+    @State private var thermalGuard = CryoxidePrefs.thermalGuardianEnabled
     @State private var gyro = CryoxidePrefs.gyroAimEnabled
     @State private var gyroSens = CryoxidePrefs.gyroSensitivity
     @State private var zoomBtn = CryoxidePrefs.zoomButtonEnabled
@@ -144,6 +146,10 @@ struct ConsoleAndTactileView: View {
                     }
                 Toggle("Mod Bar Touch Zoom Button", isOn: $zoomBtn)
                     .onChange(of: zoomBtn) { CryoxidePrefs.zoomButtonEnabled = $0 }
+                Toggle("Quick Action Radial Wheel Button", isOn: $radialWheel)
+                    .onChange(of: radialWheel) { CryoxidePrefs.radialWheelEnabled = $0 }
+                Toggle("Auto-Thermal Guardian (iPad Protection)", isOn: $thermalGuard)
+                    .onChange(of: thermalGuard) { CryoxidePrefs.thermalGuardianEnabled = $0 }
                 Toggle("Mini F3 Thermal & RAM HUD", isOn: $miniF3)
                     .onChange(of: miniF3) { CryoxidePrefs.miniF3Enabled = $0 }
             }

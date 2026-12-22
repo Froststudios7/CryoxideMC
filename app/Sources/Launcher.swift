@@ -698,6 +698,9 @@ struct SettingsSheet: View {
                     .padding(.vertical, 6)
                 }
                 Section("Gameplay") {
+                    NavigationLink { EssentialHubView() } label: {
+                        settingsLabel("Cryoxide Essential (Host & Play)", "person.2.wave.2.fill", Brand.orange)
+                    }
                     NavigationLink { ShaderManagerView() } label: {
                         settingsLabel("Shader Packs (Modrinth 1M+)", "wand.and.stars", .cyan)
                     }

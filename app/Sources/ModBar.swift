@@ -11,6 +11,8 @@ import UIKit
 final class ModBarView: UIView {
     private let stack = UIStackView()
     private let textLabel = UILabel()
+    private let radialButton = UIButton(type: .system)
+    private let recordButton = UIButton(type: .system)
     private let screenshotButton = UIButton(type: .system)
     private let zoomButton = UIButton(type: .system)
     private let settingsButton = UIButton(type: .system)
@@ -51,6 +53,34 @@ final class ModBarView: UIView {
         stack.addArrangedSubview(divider)
 
         let cfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)
+        radialButton.setImage(UIImage(systemName: "circle.grid.hex.fill", withConfiguration: cfg), for: .normal)
+        radialButton.tintColor = UIColor(red: 0.45, green: 0.85, blue: 1.0, alpha: 1.0)
+        radialButton.accessibilityLabel = "Quick Action Wheel"
+        radialButton.addTarget(self, action: #selector(radialTapped), for: .touchUpInside)
+        radialButton.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            radialButton.widthAnchor.constraint(equalToConstant: 26),
+            radialButton.heightAnchor.constraint(equalToConstant: 26),
+        ])
+        stack.addArrangedSubview(radialButton)
+
+        recordButton.setImage(UIImage(systemName: "record.circle", withConfiguration: cfg), for: .normal)
+        recordButton.tintColor = UIColor(white: 0.90, alpha: 1.0)
+        recordButton.accessibilityLabel = "Record Gameplay Clip"
+        recordButton.addTarget(self, action: #selector(recordTapped), for: .touchUpInside)
+        recordButton.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            recordButton.widthAnchor.constraint(equalToConstant: 26),
+            recordButton.heightAnchor.constraint(equalToConstant: 26),
+        ])
+        stack.addArrangedSubview(recordButton)
+
+        ClipRecorder.shared.onStateChange = { [weak self] recording in
+            self?.recordButton.tintColor = recording
+                ? UIColor(red: 1.0, green: 0.25, blue: 0.25, alpha: 1.0)
+                : UIColor(white: 0.90, alpha: 1.0)
+        }
+
         screenshotButton.setImage(UIImage(systemName: "camera.fill", withConfiguration: cfg), for: .normal)
         screenshotButton.tintColor = UIColor(white: 0.92, alpha: 1.0)
         screenshotButton.accessibilityLabel = "Take Screenshot"
@@ -96,6 +126,14 @@ final class ModBarView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func radialTapped() {
+        QuickRadialPresenter.toggle()
+    }
+
+    @objc private func recordTapped() {
+        ClipRecorder.shared.toggle()
+    }
 
     @objc private func screenshotTapped() {
         CryoxideHaptics.hit()
@@ -187,6 +225,7 @@ final class ModBarView: UIView {
             let freeMB = os_proc_available_memory() / (1024 * 1024)
             appendPiece("\(thermal.0) · \(freeMB)MB", color: thermal.1)
         }
+        radialButton.isHidden = !CryoxidePrefs.radialWheelEnabled
         zoomButton.isHidden = !CryoxidePrefs.zoomButtonEnabled
         GyroAimManager.shared.update(playing: true)
         if attr.length == 0 {
