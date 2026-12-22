@@ -1,6 +1,6 @@
 {
   "name": "Frost Studios",
-  "subtitle": "Native Minecraft: Java Edition for iPhone & iPad — No JIT, Free & Ad-Free.",
+  "subtitle": "Native Minecraft: Java Edition for iPhone & iPad \u2014 No JIT, Free & Ad-Free.",
   "description": "Official AltStore & SideStore source for CryoxideMC by Frost Studios.",
   "identifier": "org.froststudios.source",
   "sourceURL": "https://froststudios.org/source.json",
@@ -16,7 +16,7 @@
       "bundleIdentifier": "com.cryoxidemc.org",
       "developerName": "Frost Studios",
       "subtitle": "Minecraft: Java Edition 26.3 in Rust + Metal. No JIT, Zero Ads.",
-      "localizedDescription": "Play real Minecraft: Java Edition 26.3 natively on iPhone and iPad — powered by Rust and Metal with zero JIT, zero jailbreak, and zero ads.\n\nHighlights:\n• No JIT required — launches like a normal iOS app\n• Join real Minecraft: Java Edition 26.3 multiplayer servers\n• Built-in Optimization Mods: CryoRender (Sodium-style culling), CryoMem (FerriteCore-style RAM cap & compaction), CryoDynamic (60 FPS dynamic resolution), CryoTick (parallel ticking), and Cool Phone Mode\n• Floating Mod Bar (FPS, XYZ, CPS, Sprint/Sneak, Server) + Pause Customize menu\n• Draggable & resizable touch buttons, Hold/Toggle Sneak, dedicated Right Click button, 10 mouse cursor styles, Bluetooth controller & keyboard/mouse support\n• Built-in Friends list with live online status and 1-tap server Join\n• 100% free & open source — requires a Microsoft account that owns Minecraft: Java Edition (no Mojang files shipped)\n\nNot an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
+      "localizedDescription": "Play real Minecraft: Java Edition 26.3 natively on iPhone and iPad \u2014 powered by Rust and Metal with zero JIT, zero jailbreak, and zero ads.\n\nHighlights:\n\u2022 No JIT required \u2014 launches like a normal iOS app\n\u2022 Join real Minecraft: Java Edition 26.3 multiplayer servers\n\u2022 Built-in Optimization Mods: CryoRender (Sodium-style culling), CryoMem (FerriteCore-style RAM cap & compaction), CryoDynamic (60 FPS dynamic resolution), CryoTick (parallel ticking), and Cool Phone Mode\n\u2022 Floating Mod Bar (FPS, XYZ, CPS, Sprint/Sneak, Server) + Pause Customize menu\n\u2022 Draggable & resizable touch buttons, Hold/Toggle Sneak, dedicated Right Click button, 10 mouse cursor styles, Bluetooth controller & keyboard/mouse support\n\u2022 Built-in Friends list with live online status and 1-tap server Join\n\u2022 100% free & open source \u2014 requires a Microsoft account that owns Minecraft: Java Edition (no Mojang files shipped)\n\nNot an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
       "iconURL": "https://froststudios.org/icon.png",
       "tintColor": "#e8692a",
       "category": "games",
@@ -29,10 +29,10 @@
         {
           "version": "2.0.0",
           "buildVersion": "1",
-          "date": "2026-12-21",
-          "localizedDescription": "Initial refreshed release: Built-in Optimization Mods (CryoRender, CryoMem, CryoDynamic, CryoTick, Cool Phone Mode), Mod Bar, 10 Mouse Cursor styles, draggable Controls Editor, Pause Customize menu, dedicated Right Click button, live Friends presence, and 100% ad-free.",
-          "downloadURL": "https://github.com/Froststudios7/CryoxideMC/releases/latest/download/CryoxideMC.ipa",
-          "size": 120000000,
+          "date": "2026-12-22",
+          "localizedDescription": "CryoxideMC build-1: Rust + Metal Minecraft: Java Edition 26.3 on iOS. No JIT, zero ads, built-in optimization mods, custom touch controls, Mod Bar, and 10 mouse cursors.",
+          "downloadURL": "https://github.com/Froststudios7/CryoxideMC/releases/download/build-1/CryoxideMC.ipa",
+          "size": 87040941,
           "minOSVersion": "16.0"
         }
       ],
@@ -44,7 +44,7 @@
   ],
   "news": [
     {
-      "title": "CryoxideMC 2.0 — Optimization Mods & Zero Ads",
+      "title": "CryoxideMC 2.0 \u2014 Optimization Mods & Zero Ads",
       "identifier": "cryoxidemc-2-0-launch",
       "caption": "CryoRender, CryoMem, CryoDynamic, CryoTick, Mod Bar, 10 mouse cursors, custom touch controls, and 100% free with zero ads.",
       "date": "2026-12-21",
