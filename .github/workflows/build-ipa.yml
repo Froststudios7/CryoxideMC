@@ -1,0 +1,355 @@
+# Builds CryoxideMC.ipa: Horizon (the horizon-src branch, patched for iPhone by
+# horizon/apply.sh) as a static library, inside the small app in app/, unsigned.
+# Each build on main is published as a release, build-N.
+#
+# Two jobs feed it, each cached so it only runs again when its inputs change:
+#   jdk        Java for iPhone (OpenJDK Mobile, Zero interpreter: no JIT), for first-launch
+#              setup on the phone (scripts/openjdk-ios.sh, about an hour the first time)
+#   exporters  Horizon's exporter classes, compiled against Minecraft downloaded from Mojang,
+#              with the preparer folder the app ships (no Mojang files are shipped)
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  jdk:
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache key
+        id: key
+        run: echo "key=openjdk-ios-$(shasum -a 256 scripts/openjdk-ios.sh | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: openjdk-out
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Use the newest Xcode
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          brew install autoconf make
+          echo "$(brew --prefix)/opt/make/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Boot JDK
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "26"
+
+      - name: Build Java for iPhone
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/openjdk-ios.sh openjdk-out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openjdk-ios
+          path: openjdk-out
+
+  exporters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch Horizon (the horizon-src branch)
+        uses: actions/checkout@v6
+        with:
+          ref: horizon-src
+          path: hz
+
+      - name: Cache key
+        id: key
+        run: |
+          key=$( (find hz/mods/horizon/src/test/java/dev/horizonlab/parity -type f | sort | xargs cat; \
+            cat hz/research-lock.json hz/crates/horizon-prepare/src/*.rs horizon/prepare-host/*.java scripts/mojang.py) \
+            | sha256sum | cut -c1-16)
+          echo "key=prepare-root-v2-$key" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: prepare-root
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Java 25 (what research-lock.json pins)
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Download Minecraft from Mojang
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 scripts/mojang.py --lock hz/research-lock.json --out mc
+
+      - name: Build Horizon's preparer
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: hz
+        run: cargo build --release -p horizon-prepare
+
+      - name: Prepare once (compiles the exporters, and checks the download's layout)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          hz/target/release/horizon-prepare --prepare --root hz --minecraft-dir mc \
+            --server-jar mc/server.jar --output prepared 2>&1 | tee prepare.log | tail -40
+
+      - name: The preparer folder the app ships
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          key=$(ls hz/.local/exporters | grep -v '^\.' | head -1)
+          parity=mods/horizon/src/test/java/dev/horizonlab
+          mkdir -p "prepare-root/$parity" prepare-root/cryoxide build/host
+          cp hz/research-lock.json prepare-root/
+          cp -R "hz/$parity/parity" "prepare-root/$parity/"
+          cp -R "hz/.local/exporters/$key" prepare-root/exporters
+          rm -f prepare-root/exporters/*.log
+          javac --release 25 -d build/host horizon/prepare-host/Host.java
+          jar cf prepare-root/cryoxide/host.jar -C build/host .
+          cp=$(find mc/libraries -name '*.jar' | tr '\n' ':')mc/versions/26.3/26.3.jar
+          javac --release 25 -proc:none -cp "$cp" -d prepare-root/cryoxide/worker horizon/prepare-host/Worker.java
+          du -sh prepare-root
+          find prepare-root -maxdepth 2
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prepare-root
+          path: prepare-root
+          include-hidden-files: true
+
+      - name: Upload the preparation log
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: prepare-log
+          path: |
+            prepare.log
+            hz/.local/*.log
+
+  ipa:
+    needs: [jdk, exporters]
+    runs-on: macos-15
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch Horizon (the horizon-src branch)
+        uses: actions/checkout@v6
+        with:
+          ref: horizon-src
+          path: hz
+
+      - name: Patch Horizon for iPhone
+        run: sh horizon/apply.sh hz
+
+      - name: Use the newest Xcode (the iOS 26 glass icon needs Xcode 26+)
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Rust for iPhone
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hz
+          key: horizon-ios-fast
+
+      - name: Build Horizon as a static library (optimised, no LTO)
+        working-directory: hz
+        env:
+          # C parts (ring, mimalloc) otherwise target the SDK's newest iOS.
+          IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        run: |
+          set -o pipefail
+          cargo rustc -p cryoxide-horizon --profile fast --target aarch64-apple-ios \
+            -- --print native-static-libs 2>&1 | tee ../rust.log
+          ls -lh target/aarch64-apple-ios/fast/libcryoxide_horizon.a
+
+      - name: Java for first-launch setup
+        uses: actions/download-artifact@v8
+        with:
+          name: openjdk-ios
+          path: openjdk-out
+
+      - name: Horizon's preparer folder
+        uses: actions/download-artifact@v8
+        with:
+          name: prepare-root
+          path: app/prepare-root
+
+      - name: Hide Java class headers from signing apps
+        run: |
+          # Every Java .class file starts with CAFEBABE, the same 4 bytes as a fat Mach-O.
+          # Signing apps (zsign: Feather, ESign...) try to sign each one as a binary and crash,
+          # which shows up as "modified or damaged". Blank those 4 bytes here; Setup.swift
+          # puts them back when it copies prepare-root out of the app on first launch.
+          find app/prepare-root -name '*.class' | while read -r f; do
+            printf '\0\0\0\0' | dd of="$f" bs=1 count=4 conv=notrunc 2>/dev/null
+          done
+          left=$(find app/prepare-root -type f | while read -r f; do
+            [ "$(head -c4 "$f" | xxd -p)" = "cafebabe" ] && echo "$f"
+          done | wc -l | tr -d ' ')
+          echo "Files in prepare-root still starting with CAFEBABE: $left"
+          test "$left" -eq 0
+
+      - name: Link settings for Xcode
+        run: |
+          mkdir -p app/rust-out app/jdk
+          cp hz/target/aarch64-apple-ios/fast/libcryoxide_horizon.a app/rust-out/
+          cp -R openjdk-out/lib app/jdk/lib
+          # The Java home becomes the app's "lib" folder, where OpenJDK Mobile looks for it.
+          cp -R openjdk-out/java-home app/lib
+          java=""
+          # Link libjvm as a normal archive so the linker pulls only needed objects.
+          # Force-loading every HotSpot object also pulls unused JIT/platform objects
+          # whose symbols are not provided by the iOS Zero build.
+          # But the JDK's own native libraries (libjimage, libjava, libzip...) are only ever
+          # found by name at run time (JIMAGE_Open, JNI_OnLoad_*, Java_*), so nothing pulls
+          # them in: force-load those, or JNI_CreateJavaVM calls a null JIMAGE_Open.
+          for a in app/jdk/lib/*.a; do
+            n=$(basename "$a" .a)
+            case "$n" in
+              libjvm|libffi) java="$java -l${n#lib}" ;;
+              *) java="$java -Wl,-force_load,\$(PROJECT_DIR)/jdk/lib/$n.a" ;;
+            esac
+          done
+          libs=$(grep -o 'native-static-libs: .*' rust.log | tail -1 | sed 's/native-static-libs: //')
+          echo "System libraries: $libs"
+          echo "Java libraries: $java"
+          # -stack_size: an iPhone app's main thread gets 1 MB of stack, a Mac's 8 MB; Horizon's
+          # event loop runs there and its frames are sized for a Mac (the loading screen's alone
+          # reserves 1.1 MB: SIGSEGV in the stack guard at startup).
+          echo "OTHER_LDFLAGS = -ObjC -lcryoxide_horizon $libs $java -lc++ -lz -framework CoreFoundation -framework SystemConfiguration -framework Security -Wl,-stack_size,0x800000" > app/Libs.xcconfig
+
+      - name: Licences for the app
+        run: |
+          cp hz/LICENSE app/Resources/Licenses/Engine-LGPL-3.0.txt
+          cp hz/LICENSES/GPL-3.0.txt app/Resources/Licenses/Engine-GPL-3.0.txt
+          cp hz/LICENSES/MIT.txt app/Resources/Licenses/Engine-MIT.txt
+          cp hz/THIRD_PARTY_NOTICES.md app/Resources/Licenses/Engine-notices.txt
+          (cd hz && cargo fetch && python3 ../scripts/licences.py) > app/Resources/Licenses/third-party.txt
+          cat openjdk-out/legal/LICENSE openjdk-out/legal/ASSEMBLY_EXCEPTION > app/Resources/Licenses/Java-OpenJDK.txt
+          for f in openjdk-out/legal/*/*.md; do [ -f "$f" ] && { echo "== ${f#openjdk-out/legal/}"; cat "$f"; echo; }; done > app/Resources/Licenses/Java-notices.txt
+          wc -l app/Resources/Licenses/*.txt
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Pick the release number (also the app's build number)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh release list --repo "${{ github.repository }}" --limit 200 --json tagName --jq '.[].tagName' | sed -n 's/^build-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          echo "BUILD_NUMBER=$(( ${last:-0} + 1 ))" >> "$GITHUB_ENV"
+
+      - name: Build the app (unsigned)
+        working-directory: app
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          xcodebuild -project CryoxideMC.xcodeproj -scheme CryoxideMC -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            build > ../xcode.log 2>&1
+          grep -E "error:|ld: |Undefined symbols|BUILD (SUCCEEDED|FAILED)" ../xcode.log || true
+
+          APP="build/Build/Products/Release-iphoneos/CryoxideMC.app"
+          test -d "$APP"
+          test -f "$APP/Info.plist"
+          EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          test -n "$EXECUTABLE"
+          test -f "$APP/$EXECUTABLE"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          test "$BUNDLE_ID" = "com.cryoxidemc.org"
+
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload ../CryoxideMC.ipa
+          unzip -t ../CryoxideMC.ipa
+          unzip -Z1 ../CryoxideMC.ipa | grep -Fx "Payload/CryoxideMC.app/Info.plist"
+          ls -lh ../CryoxideMC.ipa
+
+      - name: Publish a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="build-$BUILD_NUMBER"
+          gh release create "$tag" CryoxideMC.ipa \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "CryoxideMC $tag" \
+            --notes "CryoxideMC (Minecraft: Java Edition 26.3 in Rust + Metal) for iPhone and iPad — no JIT, zero ads, built-in optimization mods. Open the app, sign in with Microsoft, and tap Set up to prepare Minecraft directly from Mojang. Unsigned: install via SideStore, AltStore, Feather, or Sideloadly. Not an official Minecraft product."
+
+      - name: Update AltStore / SideStore source.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IPA_SIZE=$(stat -f%z CryoxideMC.ipa)
+          RELEASE_DATE=$(date -u +%Y-%m-%d)
+          TAG="build-$BUILD_NUMBER"
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/CryoxideMC.ipa"
+          python3 - "$IPA_SIZE" "$RELEASE_DATE" "$BUILD_NUMBER" "$DOWNLOAD_URL" << 'PY'
+          import json, sys
+          size, date, build, url = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+          path = "docs/source.json"
+          with open(path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+          app = data["apps"][0]
+          entry = {
+              "version": "2.0.0",
+              "buildVersion": str(build),
+              "date": date,
+              "localizedDescription": f"CryoxideMC build-{build}: Rust + Metal Minecraft: Java Edition 26.3 on iOS. No JIT, zero ads, built-in optimization mods, custom touch controls, Mod Bar, and 10 mouse cursors.",
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "16.0",
+          }
+          versions = [v for v in app.get("versions", []) if str(v.get("buildVersion")) != str(build)]
+          app["versions"] = [entry] + versions[:9]
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          PY
+          git config user.name "FrostStudios"
+          git config user.email "lehithomson77@gmail.com"
+          git add docs/source.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update SideStore/AltStore source.json for build-$BUILD_NUMBER [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs
+          path: |
+            rust.log
+            xcode.log

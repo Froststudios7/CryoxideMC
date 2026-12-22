@@ -1,0 +1,12 @@
+# CryoxideMC friends service (Cloudflare Workers). See README.md to deploy.
+name = "cryoxidemc-friends"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

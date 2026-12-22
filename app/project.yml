@@ -1,0 +1,88 @@
+# CryoxideMC: Horizon (Minecraft: Java Edition 26.3 in Rust) on iPhone and iPad.
+# The game is Horizon's, patched for iOS by horizon/apply.sh and built into
+# rust-out/libcryoxide_horizon.a by CI (build-ipa.yml), which also writes
+# Libs.xcconfig (the system libraries it needs) and the engine's licence files.
+# The Swift here is the launcher: Start, Microsoft sign-in, first-launch setup
+# (download from Mojang, then Horizon's preparer with Java in the app), the ad.
+name: CryoxideMC
+options:
+  bundleIdPrefix: com.froststudios
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  CryoxideMC:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources
+      # Java for first-launch setup (CI puts them here): its home, which becomes the app's
+      # "lib" folder (OpenJDK Mobile looks for it there), and Horizon's preparer folder.
+      - path: lib
+        type: folder
+        buildPhase: resources
+        optional: true
+      - path: prepare-root
+        type: folder
+        buildPhase: resources
+        optional: true
+    configFiles:
+      Debug: Libs.xcconfig
+      Release: Libs.xcconfig
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: CryoxideMC
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        # The iOS 27 SDK won't launch an app without the scene lifecycle (it traps in
+        # UIKit's ...NoSceneLifecycleAdoption check). SceneSupport.swift/.m.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).CryoxideSceneDelegate
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        GCSupportsControllerUserInteraction: true
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_NAME: CryoxideMC
+        PRODUCT_BUNDLE_IDENTIFIER: com.cryoxidemc.org
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/CryoxideMC-Bridging-Header.h
+        LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/rust-out $(PROJECT_DIR)/jdk/lib
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ARCHS: arm64
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # OpenJDK Mobile looks up JNI_OnLoad_* and Java_* natives dynamically via dlsym
+        # at runtime; dead-code stripping removes unreferenced JNI_OnLoad_* symbols.
+        DEAD_CODE_STRIPPING: NO
+        # Java finds its native methods by name in the app: keep global symbols.
+        STRIP_STYLE: non-global
+        # Java finds those natives in the main executable only (dlopen(NULL, RTLD_FIRST)), so
+        # Debug builds mustn't move the app's code into CryoxideMC.debug.dylib.
+        ENABLE_DEBUG_DYLIB: NO
+    scheme: {}

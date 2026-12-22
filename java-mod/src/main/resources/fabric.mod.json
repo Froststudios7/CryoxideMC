@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "cryoxide-friends",
+	"version": "${version}",
+	"name": "Cryoxide Friends",
+	"description": "A friends list for Minecraft Java: see which friends are online and where, join their server in one click, invite them, and message them across servers.",
+	"authors": ["Frost Studios"],
+	"contact": {
+		"homepage": "https://froststudios.org",
+		"sources": "https://github.com/lehithomson77-create/cryoxidemc"
+	},
+	"license": "AGPL-3.0-only",
+	"icon": "assets/cryoxide-friends/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["org.froststudios.cryoxide.friends.CryoxideFriends"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

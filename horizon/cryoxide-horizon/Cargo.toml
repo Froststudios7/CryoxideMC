@@ -1,0 +1,18 @@
+[package]
+name = "cryoxide-horizon"
+version = "0.2.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "CryoxideMC: starts Horizon from the iPhone app and hands it the signed-in account"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+horizon-game = { path = "../horizon-game", default-features = false, features = ["audio", "controllers"] }
+horizon-client = { path = "../horizon-client", default-features = false }
+# First-launch setup on the phone: Horizon's own preparer, its Java run in the app.
+horizon-prepare = { path = "../horizon-prepare" }
+# Hardware keyboard keys become the window's own key events (keys.rs): winit's, as Horizon's.
+winit = "0.30.13"

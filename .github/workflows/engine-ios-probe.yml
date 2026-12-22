@@ -1,0 +1,69 @@
+# Checks how far Horizon's game compiles for iPhone (aarch64-apple-ios), with
+# CryoxideMC's changes applied. It doesn't build the app: it lists what has to
+# change in Horizon before it can run inside CryoxideMC.
+name: Engine iOS probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the Horizon source (the horizon-src branch)
+        uses: actions/checkout@v4
+        with:
+          ref: horizon-src
+          path: hz
+
+      - name: Apply CryoxideMC's changes
+        run: sh horizon/apply.sh hz
+
+      - name: Rust for iPhone
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hz
+          key: horizon-ios
+
+      - name: Check horizon-client for aarch64-apple-ios (plain game)
+        id: check
+        continue-on-error: true
+        working-directory: hz
+        run: |
+          set -o pipefail
+          cargo check -p horizon-client --target aarch64-apple-ios \
+            --no-default-features --features audio,controllers \
+            --message-format short --keep-going 2>&1 | tee ../check.log
+
+      - name: Summarise
+        if: always()
+        run: |
+          {
+            echo "## horizon-client for aarch64-apple-ios: ${{ steps.check.outcome }}"
+            echo
+            echo "Errors by crate (first 60):"
+            echo '```'
+            grep -E "^error" check.log | sort | uniq -c | sort -rn | head -60 || true
+            echo '```'
+            echo "Crates that failed:"
+            echo '```'
+            grep -E "could not compile" check.log | sort -u | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          tail -80 check.log
+
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-ios-check
+          path: check.log
