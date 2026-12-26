@@ -11,8 +11,11 @@ A small Cloudflare Worker that lets CryoxideMC players:
 
 Players sign in with the Minecraft account they already use in the app.
 The app sends its Minecraft token once. The service checks it with Mojang
-and gives back its own session token, which lasts a day. Friend lists are
-stored. Online status and invites are kept in memory only.
+and gives back its own session token, which lasts a day. Friend lists, each
+player's last online status, invites and undelivered messages are stored.
+Messages are deleted once the friend's game has shown them. Messages over a
+day old and invites over ten minutes old are never delivered, and are deleted
+the next time that friend is online.
 
 It runs on Cloudflare's free plan, using a Worker plus one SQLite-backed
 Durable Object. Each player online sends one request a minute, so the free
@@ -62,6 +65,7 @@ then `npx wrangler secret put SESSION_SECRET`, then `npx wrangler deploy`.
 
 - Your Minecraft name and UUID.
 - Your friends list.
+- Messages you send, until your friend's game has shown them.
 - Whether you're on the menu, in singleplayer or on a server. It only
   sees the server's address if you leave "Let friends join my server" on in
   the app's settings. Addresses on your home network are never shared.
