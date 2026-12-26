@@ -5,15 +5,15 @@
 // handshake a server uses, and no token reaches us); this checks it with
 // Mojang and hands back a session token of its own (signed, good for a day).
 //
-// Everything lives in one Durable Object ("the hub"): friend lists and
-// requests are stored; presence and invites are kept in memory only (they
-// don't matter after a restart), so a heartbeat costs no storage writes.
+// Everything lives in one Durable Object ("the hub"), and everything players see is stored.
+// Cloudflare drops the hub's memory after about ten seconds without a request, so anything
+// kept only there would be lost between two polls. A heartbeat costs one storage write.
 
 const DAY = 24 * 60 * 60;
 const ONLINE_FOR = 150; // seconds since the last heartbeat
 const INVITE_FOR = 10 * 60;
 const MAX_FRIENDS = 200;
-const MESSAGE_FOR = DAY; // undelivered messages wait this long (in memory)
+const MESSAGE_FOR = DAY; // undelivered messages wait this long
 const MAX_MESSAGE = 256;
 
 export default {
@@ -98,10 +98,12 @@ export class Hub {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    this.presence = new Map(); // uuid -> {status, server, at}
-    this.invites = new Map(); // uuid -> [{id, from, server, at}]
-    this.messages = new Map(); // uuid -> [{id, from, fromName, text, at}], waiting for them
-    this.sent = new Map(); // uuid -> [times], for the rate limit
+    // Storage, by player uuid:
+    //   n: name    f: [friends' uuids]    r: [uuids asking to be friends]
+    //   p: {status, server, at}, the last heartbeat
+    //   i: [{id, from, fromName, server, at}], invites to them
+    //   m: [{id, from, fromName, text, at}], messages waiting for them
+    this.sent = new Map(); // uuid -> [times], for the rate limit; fine to lose
   }
 
   async fetch(request) {
@@ -123,7 +125,7 @@ export class Hub {
       case "/presence": {
         const status = ["menu", "server", "singleplayer"].includes(body.status) ? body.status : "menu";
         const server = status === "server" && body.share ? cleanServer(body.server) : null;
-        this.presence.set(me, { status, server, at: now() });
+        await this.ctx.storage.put(`p:${me}`, { status, server, at: now() });
         return json(await this.state(me));
       }
       case "/state":
@@ -176,9 +178,9 @@ export class Hub {
         const server = cleanServer(body.server);
         if (!server) return json({ error: "Join a server first, then invite friends to it." }, 400);
         if (!(await this.list(`f:${me}`)).includes(them)) return json({ error: "You can only invite friends." }, 403);
-        const list = (this.invites.get(them) || []).filter((i) => i.from !== me && now() - i.at < INVITE_FOR);
+        const list = (await this.list(`i:${them}`)).filter((i) => i.from !== me && now() - i.at < INVITE_FOR);
         list.push({ id: crypto.randomUUID(), from: me, fromName: myName, server, at: now() });
-        this.invites.set(them, list.slice(-20));
+        await this.save(`i:${them}`, list.slice(-20));
         return json({ ok: true, message: "Invite sent." });
       }
       case "/message": {
@@ -190,21 +192,23 @@ export class Hub {
         if (recent.length >= 20) return json({ error: "Slow down a little." }, 429);
         recent.push(now());
         this.sent.set(me, recent);
-        const list = (this.messages.get(them) || []).filter((m) => now() - m.at < MESSAGE_FOR);
+        const list = (await this.list(`m:${them}`)).filter((m) => now() - m.at < MESSAGE_FOR);
         list.push({ id: crypto.randomUUID(), from: me, fromName: myName, text, at: now() });
-        this.messages.set(them, list.slice(-100));
+        await this.save(`m:${them}`, list.slice(-100));
         return json({ ok: true });
       }
       case "/messages/clear": {
         // The messages the player has seen: by id, or all.
         const ids = Array.isArray(body.ids) ? body.ids : null;
-        const list = this.messages.get(me) || [];
-        this.messages.set(me, ids ? list.filter((m) => !ids.includes(m.id)) : []);
+        const list = await this.list(`m:${me}`);
+        const left = ids ? list.filter((m) => !ids.includes(m.id)) : [];
+        if (left.length !== list.length) await this.save(`m:${me}`, left);
         return json(await this.state(me));
       }
       case "/invites/clear": {
-        const list = this.invites.get(me) || [];
-        this.invites.set(me, body.id ? list.filter((i) => i.id !== body.id) : []);
+        const list = await this.list(`i:${me}`);
+        const left = body.id ? list.filter((i) => i.id !== body.id) : [];
+        if (left.length !== list.length) await this.save(`i:${me}`, left);
         return json(await this.state(me));
       }
     }
@@ -213,6 +217,29 @@ export class Hub {
 
   async list(key) {
     return (await this.ctx.storage.get(key)) || [];
+  }
+
+  // Stores a list, or removes it when there's nothing left in it.
+  async save(key, list) {
+    if (list.length) await this.ctx.storage.put(key, list);
+    else await this.ctx.storage.delete(key);
+  }
+
+  // The invites or messages that haven't run out; the ones that have are deleted.
+  async fresh(key, seconds) {
+    const list = await this.list(key);
+    const left = list.filter((x) => now() - x.at < seconds);
+    if (left.length !== list.length) await this.save(key, left);
+    return left;
+  }
+
+  // Many stored values at once; storage gives at most 128 keys per call.
+  async getAll(keys) {
+    const found = new Map();
+    for (let i = 0; i < keys.length; i += 128) {
+      for (const [k, v] of await this.ctx.storage.get(keys.slice(i, i + 128))) found.set(k, v);
+    }
+    return found;
   }
 
   async befriend(a, b) {
@@ -227,10 +254,11 @@ export class Hub {
   async state(me) {
     const ids = await this.list(`f:${me}`);
     const askers = await this.list(`r:${me}`);
-    const names = await this.ctx.storage.get([...ids, ...askers].map((u) => `n:${u}`));
+    const names = await this.getAll([...ids, ...askers].map((u) => `n:${u}`));
+    const presence = await this.getAll(ids.map((u) => `p:${u}`));
     const name = (u) => names.get(`n:${u}`) || u.slice(0, 8);
     const friends = ids.map((u) => {
-      const p = this.presence.get(u);
+      const p = presence.get(`p:${u}`);
       const online = !!p && now() - p.at < ONLINE_FOR;
       return {
         uuid: u,
@@ -241,11 +269,9 @@ export class Hub {
       };
     });
     friends.sort((x, y) => Number(y.online) - Number(x.online) || x.name.localeCompare(y.name));
-    const invites = (this.invites.get(me) || [])
-      .filter((i) => now() - i.at < INVITE_FOR)
+    const invites = (await this.fresh(`i:${me}`, INVITE_FOR))
       .map((i) => ({ id: i.id, from: i.from, name: i.fromName, server: i.server }));
-    const messages = (this.messages.get(me) || [])
-      .filter((m) => now() - m.at < MESSAGE_FOR)
+    const messages = (await this.fresh(`m:${me}`, MESSAGE_FOR))
       .map((m) => ({ id: m.id, from: m.from, name: m.fromName, text: m.text, at: m.at }));
     return { friends, requests: askers.map((u) => ({ uuid: u, name: name(u) })), invites, messages };
   }
